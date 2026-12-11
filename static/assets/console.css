@@ -102,7 +102,7 @@ textarea { min-height: 140px; resize: vertical; width: 100%; }
   border-bottom: 1px solid var(--line);
 }
 .center { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.dock { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(240px, 0.8fr); border-top: 1px solid var(--line); }
+.dock { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(200px, 0.7fr) minmax(0, 1.15fr); border-top: 1px solid var(--line); }
 .tree-station, .tree-bay, .tree-point { padding: 6px 12px; cursor: pointer; }
 .tree-station { color: var(--amber); }
 .tree-bay { padding-left: 22px; }
@@ -127,3 +127,25 @@ th { color: var(--muted); font-weight: 500; position: sticky; top: 36px; backgro
 }
 .hex { font-family: Consolas, monospace; word-break: break-all; color: var(--mint); }
 .empty { color: var(--muted); padding: 12px; }
+.clock-pill { display: inline-flex; gap: 6px; align-items: baseline; }
+.clock-pill strong { font-family: Consolas, monospace; font-weight: 600; }
+.ok-pill { color: var(--ok); }
+.bad-pill { color: var(--danger); }
+.clock-card {
+  margin: 10px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #101712;
+  display: grid;
+  gap: 4px;
+}
+.clock-reading {
+  font-family: Consolas, monospace;
+  font-size: 16px;
+  color: var(--mint);
+  letter-spacing: 0.03em;
+}
+.clock-card .policy { font-size: 12px; line-height: 1.5; }
+.clock-tally { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.clock-cell { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); }

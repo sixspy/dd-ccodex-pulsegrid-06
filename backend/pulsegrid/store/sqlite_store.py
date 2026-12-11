@@ -88,9 +88,39 @@ CREATE TABLE IF NOT EXISTS type_catalog (
     direction TEXT NOT NULL,
     formal INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS wall_clock (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    reading TEXT NOT NULL,
+    baseline TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    policy TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS clock_journal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_no TEXT NOT NULL,
+    frame_index INTEGER NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('accepted', 'rejected')),
+    reason_text TEXT NOT NULL,
+    reading_before TEXT NOT NULL,
+    reading_after TEXT NOT NULL,
+    hex_slice TEXT NOT NULL,
+    recorded_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS clock_reject_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_no TEXT NOT NULL,
+    frame_index INTEGER NOT NULL,
+    reason_code TEXT NOT NULL,
+    reason_text TEXT NOT NULL,
+    hex_slice TEXT NOT NULL,
+    common_addr INTEGER,
+    wall_reading TEXT NOT NULL,
+    recorded_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_inbox_batch ON apdu_inbox(batch_no);
 CREATE INDEX IF NOT EXISTS idx_tel_bay ON telemetry_ledger(bay_code, common_addr);
 CREATE INDEX IF NOT EXISTS idx_quar_reason ON quarantine_lane(reason_code);
+CREATE INDEX IF NOT EXISTS idx_clock_outcome ON clock_journal(outcome);
 """
 
 
@@ -108,6 +138,11 @@ class SqliteStore:
         conn = sqlite3.connect(self.path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        # WAL + NORMAL：提交不再逐笔 fsync，崩溃仍不损库（最多丢最后一笔已提交事务）。
+        # 对“畸形对时连续投喂”的压测口径，这是把拒拨耗时压进预算的关键。
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        conn.execute("PRAGMA temp_store = MEMORY")
         self._conn = conn
 
     def close(self) -> None:
@@ -230,6 +265,13 @@ class SqliteStore:
     def list_quarantine(self, limit: int = 200) -> list[dict]:
         rows = self.conn.execute(
             "SELECT * FROM quarantine_lane ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_clock_rejects(self, limit: int = 200) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM clock_reject_log ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
         return [dict(row) for row in rows]

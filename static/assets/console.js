@@ -19,6 +19,7 @@ createApp({
     const telemetry = ref([]);
     const quarantine = ref([]);
     const links = ref([]);
+    const clockBoard = ref({ wall: {}, tally: {}, journal: [], rejects: [] });
     const frames = ref([]);
     const batchNo = ref("");
     const hexBody = ref("");
@@ -74,18 +75,20 @@ createApp({
     }
 
     async function refresh() {
-      const [yard, box, tel, quar, board] = await Promise.all([
+      const [yard, box, tel, quar, board, clock] = await Promise.all([
         api("/api/stream/yard"),
         api("/api/stream/inbox"),
         api("/api/ledger/telemetry"),
         api("/api/ledger/quarantine"),
         api("/api/ledger/link-board"),
+        api("/api/ledger/clock-board?limit=100"),
       ]);
       stations.value = yard.stations || [];
       inbox.value = box.rows || [];
       telemetry.value = tel.rows || [];
       quarantine.value = quar.rows || [];
       links.value = board.rows || [];
+      clockBoard.value = clock || { wall: {}, tally: {}, journal: [], rejects: [] };
     }
 
     async function enter() {
@@ -194,7 +197,7 @@ createApp({
     onBeforeUnmount(() => clearInterval(timer));
 
     return {
-      badge, pin, me, stations, inbox, telemetry, quarantine, links, frames,
+      badge, pin, me, stations, inbox, telemetry, quarantine, links, clockBoard, frames,
       batchNo, hexBody, note, selected, clock, error, busy, signedIn,
       visibleTelemetry, visibleQuarantine, linkHint, selectedBay,
       enter, logout, chooseBay, fillSample, preview, ingest, showRow,
@@ -218,6 +221,9 @@ createApp({
           <span>{{ me.display }} · {{ me.shift_name }} · {{ me.bay_scope }} · {{ clock }}</span>
         </div>
         <div class="pills">
+          <span class="pill clock-pill" title="墙上基准钟（仅合法对时可拨）">
+            墙上钟 <strong :class="clockBoard.wall.held ? 'ok' : 'linkish'">{{ clockBoard.wall.reading || '—' }}</strong>
+          </span>
           <span class="pill">遥测 {{ telemetry.length }}</span>
           <span class="pill">隔离 {{ quarantine.length }}</span>
           <span class="pill">链路 {{ links.length }}</span>
@@ -260,11 +266,12 @@ createApp({
             <div v-if="!frames.length" class="empty">预览或入册后，帧裁决显示在这里。</div>
             <article v-for="frame in frames" :key="frame.index" class="frame">
               <div :class="frame.disposition === 'quarantine' ? 'bad' : (frame.disposition === 'link' ? 'linkish' : 'ok')">
-                #{{ frame.index }} {{ frame.kind }} · {{ frame.disposition === 'ledger' ? '入册' : (frame.disposition === 'link' ? '链路' : '隔离') }}
+                #{{ frame.index }} {{ frame.kind }} · {{ frame.disposition === 'ledger' ? '入册' : (frame.disposition === 'link' ? '链路' : (frame.disposition === 'clock' ? '校时' : '隔离')) }}
               </div>
               <div>{{ frame.summary }}</div>
               <div class="muted" v-if="frame.type_name">{{ frame.type_name }} · {{ frame.cot_name }} · IOA {{ frame.ioa }}</div>
               <div class="bad" v-if="frame.reason_text">{{ frame.reason_text }}</div>
+              <div class="muted" v-if="frame.wall_reading">处置后墙上钟：{{ frame.wall_reading }}</div>
               <div class="hex" v-if="frame.hex_slice">{{ frame.hex_slice }}</div>
             </article>
           </div>
@@ -314,6 +321,35 @@ createApp({
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="dock-col">
+          <h2>墙上钟齐套看板</h2>
+          <div class="clock-card">
+            <div class="clock-reading">{{ clockBoard.wall.reading || '—' }}</div>
+            <div class="muted">基线 {{ clockBoard.wall.baseline || '—' }}</div>
+            <div class="muted">漂移 {{ clockBoard.wall.drift_ms ?? 0 }} ms ·
+              <span :class="clockBoard.wall.held ? 'ok' : 'linkish'">{{ clockBoard.wall.held ? '钟面守住' : '已合法校时' }}</span>
+            </div>
+            <div class="muted policy">{{ clockBoard.wall.policy }}</div>
+            <div class="clock-tally">
+              <span class="pill">共 {{ clockBoard.tally.total || 0 }}</span>
+              <span class="pill ok-pill">合法 {{ clockBoard.tally.accepted || 0 }}</span>
+              <span class="pill bad-pill">拒拨 {{ clockBoard.tally.rejected || 0 }}</span>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>批次</th><th>结局</th><th>处置前→后钟面</th></tr></thead>
+            <tbody>
+              <tr v-for="row in clockBoard.journal" :key="row.id">
+                <td>{{ row.batch_no }}#{{ row.frame_index }}</td>
+                <td :class="row.outcome === 'rejected' ? 'bad' : 'ok'">
+                  {{ row.outcome === 'rejected' ? '拒拨' : '校时成功' }}
+                </td>
+                <td class="clock-cell">{{ row.reading_before }}<br/>→ {{ row.reading_after }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="!clockBoard.journal.length" class="empty">还没有对时帧入账。</div>
         </div>
       </section>
     </div>

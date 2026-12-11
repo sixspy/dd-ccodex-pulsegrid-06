@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from pulsegrid.asdu.type_catalog import TypeCatalog
+from pulsegrid.clock.wall_clock import WallClock
 from pulsegrid.http.routes_gate import router as gate_router
 from pulsegrid.http.routes_ledger import router as ledger_router
 from pulsegrid.http.routes_stream import router as stream_router
@@ -44,7 +45,9 @@ def create_app() -> FastAPI:
     store.seed_reference(duties, TypeCatalog.builtin().rows(), yard.peer_rows())
     catalog = TypeCatalog.from_rows(store.list_types())
     issuer = HmacSessionIssuer(settings.hmac_secret, settings.token_ttl)
-    pipeline = Dispatcher(store, yard, catalog)
+    wall_clock = WallClock(store.conn)
+    wall_clock.ensure_seed()
+    pipeline = Dispatcher(store, yard, catalog, wall_clock=wall_clock)
     if settings.demo and store.count_inbox() == 0:
         for batch in demo_batches():
             pipeline.ingest(badge="grid01", **batch)
@@ -55,6 +58,7 @@ def create_app() -> FastAPI:
     app.state.catalog = catalog
     app.state.issuer = issuer
     app.state.pipeline = pipeline
+    app.state.wall_clock = wall_clock
     app.include_router(gate_router, prefix="/api/gate")
     app.include_router(stream_router, prefix="/api/stream")
     app.include_router(ledger_router, prefix="/api/ledger")

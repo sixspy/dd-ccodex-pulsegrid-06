@@ -20,6 +20,8 @@ TEXT = {
     "CA_UNKNOWN": "公共地址不在厂站间隔树",
     "KIND_CLASH": "点表种类与类型标识不符",
     "CLOCK_BAD": "时标字段越界或无效",
+    "CLOCK_SYNC_REJECT": "畸形对时当场拒拨，墙上钟未改写",
+    "CLOCK_SYNC_OK": "对时合法，墙上基准钟已校",
     "SEQ_GAP": "发送序列号不在接收窗口",
     "SEQ_DUP": "发送序列号重复",
     "BACKLOG": "未确认I帧超过窗口k",

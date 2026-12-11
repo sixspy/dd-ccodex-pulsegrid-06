@@ -24,6 +24,8 @@ class FrameVerdict:
     hex_slice: str = ""
     bay_code: str = ""
     objects: list[dict] = field(default_factory=list)
+    wall_reading: str = ""
+    clock_verdict: object | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -44,4 +46,5 @@ class FrameVerdict:
             "hex_slice": self.hex_slice,
             "bay_code": self.bay_code,
             "objects": self.objects,
+            "wall_reading": self.wall_reading,
         }
